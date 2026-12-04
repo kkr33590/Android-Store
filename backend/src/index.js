@@ -18,50 +18,67 @@ function validPackageName(value) {
 }
 
 function extractPackage(input) {
-  let url;
+  if (typeof input !== "string") {
+    throw new Error("Please enter a Google Play Store URL.");
+  }
+
+  // Remove accidental whitespace and line breaks
+  const cleaned = input.trim();
+
+  if (!cleaned || cleaned.length > 2048) {
+    throw new Error("URL is empty or too long.");
+  }
+
+  let parsed;
 
   try {
-    url = new URL(input);
+    parsed = new URL(cleaned);
   } catch {
-    throw new Error("Invalid URL format.");
+    throw new Error("Invalid URL. Please paste the complete Play Store link.");
   }
+
+  let packageName = "";
 
   if (
-    url.protocol === "market:" &&
-    url.hostname === "details"
+    parsed.protocol === "market:" &&
+    parsed.hostname === "details"
   ) {
-    const id = url.searchParams.get("id");
-    if (validPackageName(id)) return id;
-  }
-
-  if (
-    url.protocol !== "https:" ||
-    !["play.google.com", "www.play.google.com"].includes(url.hostname) ||
-    url.pathname !== "/store/apps/details"
+    packageName = parsed.searchParams.get("id") || "";
+  } else if (
+    parsed.protocol === "https:" &&
+    (
+      parsed.hostname === "play.google.com" ||
+      parsed.hostname === "www.play.google.com"
+    ) &&
+    parsed.pathname === "/store/apps/details"
   ) {
-    throw new Error("Please enter a valid Google Play Store app URL.");
+    packageName = parsed.searchParams.get("id") || "";
+  } else {
+    throw new Error(
+      "Only Google Play Store app links are supported."
+    );
   }
 
-  const id = url.searchParams.get("id");
-
-  if (!validPackageName(id)) {
-    throw new Error("A valid Android package ID was not found.");
+  if (!validPackageName(packageName)) {
+    throw new Error(
+      "Invalid or missing Android package ID in the URL."
+    );
   }
 
-  return id;
+  return packageName;
 }
 
 async function fetchJSON(url, headers = {}) {
   const response = await fetch(url, {
     headers: {
-      "Accept": "application/json",
+      Accept: "application/json",
       ...headers
     },
-    signal: AbortSignal.timeout(9000)
+    signal: AbortSignal.timeout(10000)
   });
 
   if (!response.ok) {
-    throw new Error(`Provider returned HTTP ${response.status}`);
+    throw new Error(`Provider HTTP ${response.status}`);
   }
 
   return response.json();
@@ -70,7 +87,8 @@ async function fetchJSON(url, headers = {}) {
 async function findFDroid(packageName) {
   try {
     const data = await fetchJSON(
-      `https://f-droid.org/api/v1/packages/${encodeURIComponent(packageName)}`
+      "https://f-droid.org/api/v1/packages/" +
+      encodeURIComponent(packageName)
     );
 
     const packages = Array.isArray(data.packages)
@@ -83,7 +101,8 @@ async function findFDroid(packageName) {
       app: {
         name: data.name || packageName,
         developer: data.authorName || data.author || "",
-        icon: typeof data.icon === "string" &&
+        icon:
+          typeof data.icon === "string" &&
           data.icon.startsWith("https://")
             ? data.icon
             : "",
@@ -91,16 +110,19 @@ async function findFDroid(packageName) {
         versionCode: latest.versionCode ?? "",
         metadataSource: "F-Droid"
       },
+
       source: {
         source: "F-Droid",
         title: data.name || packageName,
         version: latest.versionName || "",
-        url: `https://f-droid.org/packages/${encodeURIComponent(packageName)}/`,
+        url:
+          "https://f-droid.org/packages/" +
+          encodeURIComponent(packageName) + "/",
         downloadAvailable: false,
-        note: "Official F-Droid listing. Use its official download options."
+        note: "Official F-Droid listing."
       }
     };
-  } catch {
+  } catch (error) {
     return null;
   }
 }
@@ -108,52 +130,57 @@ async function findFDroid(packageName) {
 async function findGitHub(packageName) {
   try {
     const searchUrl =
-      `https://api.github.com/search/repositories?q=${encodeURIComponent(
-        `"${packageName}"`
-      )}&per_page=5`;
+      "https://api.github.com/search/repositories?q=" +
+      encodeURIComponent(`"${packageName}"`) +
+      "&per_page=5";
 
     const search = await fetchJSON(searchUrl, {
       "Accept": "application/vnd.github+json",
-      "User-Agent": "APKVault-App"
+      "User-Agent": "APKVault"
     });
 
     const repositories = (search.items || []).slice(0, 5);
 
-    const releaseResults = await Promise.all(
+    const results = await Promise.all(
       repositories.map(async repo => {
         try {
           const releases = await fetchJSON(
             `https://api.github.com/repos/${repo.full_name}/releases?per_page=5`,
             {
               "Accept": "application/vnd.github+json",
-              "User-Agent": "APKVault-App"
+              "User-Agent": "APKVault"
             }
           );
 
           return releases
-            .filter(release => !release.draft && release.assets)
-            .flatMap(release => {
-              const apkAssets = release.assets.filter(asset =>
-                asset.name.toLowerCase().endsWith(".apk")
-              );
+            .filter(release =>
+              !release.draft &&
+              Array.isArray(release.assets)
+            )
+            .flatMap(release =>
+              release.assets
+                .filter(asset =>
+                  asset.name.toLowerCase().endsWith(".apk")
+                )
+                .map(asset => ({
+                  source: "GitHub",
+                  title: repo.full_name,
+                  version: release.tag_name || "Unknown",
+                  url: release.html_url,
+                  downloadAvailable: true,
+                  assetName: asset.name,
+                  note: "Developer-published release. Verify before installing."
+                }))
+            );
 
-              return apkAssets.map(asset => ({
-                source: "GitHub",
-                title: repo.full_name,
-                version: release.tag_name || "",
-                url: release.html_url,
-                downloadAvailable: true,
-                assetName: asset.name,
-                note: "Developer-published GitHub release. Verify before installing."
-              }));
-            });
         } catch {
           return [];
         }
       })
     );
 
-    return releaseResults.flat();
+    return results.flat();
+
   } catch {
     return [];
   }
@@ -163,8 +190,11 @@ async function resolveApp(request) {
   const requestUrl = new URL(request.url);
   const input = requestUrl.searchParams.get("url");
 
-  if (!input || input.length > 2048) {
-    return json({ error: "A valid Play Store URL is required." }, 400);
+  if (!input) {
+    return json({
+      success: false,
+      error: "Please paste a Google Play Store URL."
+    }, 400);
   }
 
   let packageName;
@@ -172,11 +202,15 @@ async function resolveApp(request) {
   try {
     packageName = extractPackage(input);
   } catch (error) {
-    return json({ error: error.message }, 400);
+    return json({
+      success: false,
+      error: error.message
+    }, 400);
   }
 
   const playUrl =
-    `https://play.google.com/store/apps/details?id=${encodeURIComponent(packageName)}`;
+    "https://play.google.com/store/apps/details?id=" +
+    encodeURIComponent(packageName);
 
   const [fdroidResult, githubSources] = await Promise.all([
     findFDroid(packageName),
@@ -222,26 +256,32 @@ export default {
       return json({
         success: true,
         service: "APKVault API",
-        version: "1.0.0"
+        version: "1.0.1"
       });
     }
 
     if (url.pathname === "/api/resolve") {
       if (request.method !== "GET") {
-        return json({ error: "Method not allowed." }, 405);
+        return json({
+          error: "Method not allowed."
+        }, 405);
       }
 
       try {
         return await resolveApp(request);
-      } catch {
+      } catch (error) {
         return json({
-          error: "Unable to search right now. Please try again."
+          success: false,
+          error: "Server error while searching. Please try again.",
+          details: error.message
         }, 502);
       }
     }
 
     if (url.pathname.startsWith("/api/")) {
-      return json({ error: "API endpoint not found." }, 404);
+      return json({
+        error: "API endpoint not found."
+      }, 404);
     }
 
     return env.ASSETS.fetch(request);
