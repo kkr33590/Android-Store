@@ -9,7 +9,9 @@
   <title>APKVault - Discover Apps</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
+
   <header class="topbar">
     <a class="brand" href="/">
       <span class="brand-icon">A</span>
@@ -19,114 +21,182 @@
   </header>
 
   <main>
+
     <section class="hero">
+
       <div class="eyebrow">ANDROID APP DISCOVERY</div>
-      <h1>Find apps.<br><span class="green">Find trusted sources.</span></h1>
+
+      <h1>
+        Find apps.<br>
+        <span class="green">Find trusted sources.</span>
+      </h1>
+
       <p class="subtitle">
         Paste a Google Play link to discover app information
         and available releases from supported sources.
       </p>
 
-      <form id="searchForm" class="search-card">
+      <form id="searchForm" class="search-card" novalidate>
+
         <label for="playUrl">GOOGLE PLAY STORE LINK</label>
+
         <div class="input-wrap">
           <span class="link-icon">↗</span>
+
           <input
             id="playUrl"
-            type="url"
+            name="playUrl"
+            type="text"
+            inputmode="url"
             placeholder="Paste Play Store URL here..."
             autocomplete="url"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
             required
           >
         </div>
+
         <button id="searchBtn" type="submit">
           <span id="buttonText">Search App</span>
           <span>→</span>
         </button>
+
         <div class="example">
           Example: play.google.com/store/apps/details?id=...
         </div>
+
       </form>
 
-      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div
+        id="status"
+        class="status"
+        role="status"
+        aria-live="polite">
+      </div>
+
     </section>
 
     <section id="results" class="results hidden">
+
       <div class="section-heading">
         <div>
           <span class="eyebrow">SEARCH RESULTS</span>
           <h2>App information</h2>
         </div>
+
         <span class="result-tag">DISCOVERED</span>
       </div>
 
       <article class="app-card">
+
         <div class="app-top">
+
           <div class="app-icon" id="appIcon">A</div>
+
           <div class="app-info">
             <h3 id="appName">Application</h3>
             <p id="packageName"></p>
             <span id="developer" class="muted"></span>
           </div>
+
         </div>
+
         <div class="metadata-grid">
-          <div><span>Latest version</span><strong id="version">Unknown</strong></div>
-          <div><span>Version code</span><strong id="versionCode">Unknown</strong></div>
-          <div><span>Source</span><strong id="metadataSource">Unknown</strong></div>
+
+          <div>
+            <span>Latest version</span>
+            <strong id="version">Unknown</strong>
+          </div>
+
+          <div>
+            <span>Version code</span>
+            <strong id="versionCode">Unknown</strong>
+          </div>
+
+          <div>
+            <span>Source</span>
+            <strong id="metadataSource">Unknown</strong>
+          </div>
+
         </div>
-        <a id="playLink" class="text-link" target="_blank" rel="noopener noreferrer">
+
+        <a
+          id="playLink"
+          class="text-link"
+          target="_blank"
+          rel="noopener noreferrer">
           View original Play Store listing ↗
         </a>
+
       </article>
 
       <div class="section-heading source-heading">
+
         <div>
           <span class="eyebrow">AVAILABLE RELEASES</span>
           <h2>Supported sources</h2>
         </div>
+
         <span id="sourceCount" class="muted"></span>
+
       </div>
 
       <div id="sourceList" class="source-list"></div>
 
       <div id="noSources" class="empty-state hidden">
+
         <div class="empty-icon">⌕</div>
+
         <h3>No supported APK release found</h3>
+
         <p>
           We could not find a matching release in our currently
           supported sources. This does not mean the app is unavailable.
         </p>
+
       </div>
+
     </section>
 
     <section class="features">
+
       <div class="feature">
         <span>⌕</span>
         <h3>Smart Search</h3>
         <p>Find app information using a Play Store URL.</p>
       </div>
+
       <div class="feature">
         <span>◈</span>
         <h3>Source Discovery</h3>
         <p>Explore supported developer and open-source releases.</p>
       </div>
+
       <div class="feature">
         <span>✓</span>
         <h3>Security First</h3>
         <p>Security verification features are coming in Phase 4.</p>
       </div>
+
     </section>
+
   </main>
 
   <footer>
+
     <div class="brand footer-brand">
       <span class="brand-icon">A</span>
       <span>APK<span class="green">Vault</span></span>
     </div>
+
     <p>Independent Android app discovery platform.</p>
+
     <p class="copyright">© 2026 APKVault</p>
+
   </footer>
 
   <script src="app.js"></script>
+
 </body>
 </html>
