@@ -1,0 +1,9 @@
+
+name = "apkvault"
+main = "src/index.js"
+compatibility_date = "2026-12-04"
+
+[assets]
+directory = "../frontend"
+binding = "ASSETS"
+not_found_handling = "404-page"
